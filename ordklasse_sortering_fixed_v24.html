@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ordklasse-sortering</title>
+  <style>
+    :root{
+      --bg1:#eef4ff; --bg2:#f8fbff; --card:#fff; --text:#1f2937; --muted:#6b7280;
+      --border:#dbe4f0; --primary:#2563eb; --primary2:#60a5fa; --good:#16a34a;
+      --good-soft:#dcfce7; --bad:#dc2626; --bad-soft:#fee2e2; --danger:#b91c1c;
+      --gold-soft:#fef3c7; --gold:#f59e0b; --shadow:0 14px 40px rgba(31,41,55,.12);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--text);background:linear-gradient(135deg,var(--bg1),var(--bg2));min-height:100vh;padding:20px}
+    .app{max-width:1200px;margin:0 auto;background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.7);border-radius:24px;box-shadow:var(--shadow);padding:24px;position:relative;overflow:hidden}
+    .topbar{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:20px}
+    h1{margin:0 0 8px;font-size:clamp(2rem,4vw,3rem);line-height:1}
+    .subtitle{margin:0;color:var(--muted);max-width:760px;line-height:1.4}
+    .stats{display:flex;gap:12px;flex-wrap:wrap}
+    .stat{background:#fff;border:1px solid var(--border);border-radius:18px;padding:12px 16px;min-width:120px;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.05)}
+    .stat-label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+    .stat-value{font-weight:800;font-size:1.6rem;color:var(--primary)}
+    .mode-badge{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:8px 12px;border-radius:999px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:800;font-size:.9rem}
+    .mode-badge.sudden{background:var(--bad-soft);color:var(--danger);border-color:#fca5a5}
+    .toggle-btn{margin-top:10px}
+    .unlock-box{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--gold-soft);border:1px solid #fcd34d;color:#78350f;font-weight:700;display:none}
+    .unlock-box.show{display:block;animation:pop .35s ease}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px;margin-bottom:18px;box-shadow:0 8px 24px rgba(0,0,0,.04)}
+    .instructions{display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .instructions-left p{margin:0;color:var(--muted);line-height:1.5}
+    .progress-wrap{width:300px;max-width:100%}
+    .progress-top{display:flex;justify-content:space-between;font-size:.9rem;color:var(--muted);margin-bottom:6px}
+    .progress-bar{height:12px;background:#e5edf8;border-radius:999px;overflow:hidden}
+    .progress-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--primary),var(--primary2));transition:width .35s ease}
+    .word-stage{text-align:center;padding:24px 16px}
+    .word-label{margin:0 0 12px;color:var(--muted);font-size:1rem}
+    .draggable-word{display:inline-flex;align-items:center;justify-content:center;min-width:150px;min-height:78px;padding:18px 28px;border-radius:22px;background:linear-gradient(135deg,#fff,#f3f8ff);border:2px solid #bfd5ff;box-shadow:0 10px 24px rgba(37,99,235,.15);font-size:2rem;font-weight:800;cursor:grab;user-select:none;transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;position:relative;z-index:2;touch-action:none}
+    .draggable-word:hover{transform:translateY(-2px) scale(1.02)}
+    .draggable-word.dragging{opacity:.75;transform:scale(1.07) rotate(-2deg);cursor:grabbing;box-shadow:0 18px 40px rgba(37,99,235,.28)}
+    .draggable-word.locked{pointer-events:none;cursor:default}
+    .context-sentence{margin:16px auto 0;max-width:760px;padding:14px 16px;border-radius:16px;background:#f8fbff;border:1px solid var(--border);font-size:1.15rem;line-height:1.45}
+    .context-sentence.empty{display:none}
+    .context-label{display:block;margin-bottom:5px;color:var(--muted);font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+    .target-in-sentence{background:#fef3c7;border-bottom:3px solid #f59e0b;border-radius:6px;padding:0 4px;font-weight:800}
+    .categories{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:14px}
+    .dropzone{min-height:132px;background:linear-gradient(180deg,#fff,#f8fbff);border:2px dashed #bfd0e6;border-radius:20px;padding:14px;position:relative;transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease;overflow:hidden}
+    .dropzone h3{margin:0 0 8px;font-size:1rem;text-align:center}
+    .dropzone p{margin:0;color:var(--muted);font-size:.88rem;text-align:center;line-height:1.35}
+    .dropzone.hover{transform:translateY(-3px);border-color:var(--primary);background:#eff6ff;box-shadow:0 10px 22px rgba(37,99,235,.12)}
+    .dropzone.correct{border-style:solid;border-color:var(--good);background:var(--good-soft);animation:pulse .55s ease}
+    .dropzone.wrong{border-style:solid;border-color:var(--bad);background:var(--bad-soft);animation:shake .38s ease}
+    .placed-word{margin-top:12px;display:inline-block;padding:8px 12px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:12px;font-weight:700;box-shadow:0 8px 16px rgba(0,0,0,.06);animation:pop .35s ease}
+    .feedback{min-height:72px;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;border-radius:18px;border:1px solid var(--border);background:#fbfdff;font-size:1rem;line-height:1.4}
+    .feedback.good{color:#14532d;background:var(--good-soft);border-color:#86efac}
+    .feedback.bad{color:#7f1d1d;background:var(--bad-soft);border-color:#fca5a5;text-align:left;align-items:flex-start;flex-direction:column}
+    .explain-box{margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.72);border:1px solid rgba(0,0,0,.08);width:100%}
+    .explain-box ul{margin:7px 0 0 18px;padding:0}.explain-box li{margin:4px 0}
+    .controls{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px}
+    button{border:none;border-radius:14px;padding:13px 18px;font:inherit;font-weight:800;cursor:pointer;transition:transform .12s ease,background .12s ease}
+    button:hover{transform:translateY(-1px)}
+    .primary-btn{background:var(--primary);color:#fff}.primary-btn:hover{background:#1d4ed8}
+    .secondary-btn{background:#eef2f7;color:var(--text);border:1px solid var(--border)}
+    .danger-btn{background:var(--danger);color:#fff}.danger-btn:hover{background:#991b1b}
+    .danger-btn.locked-mode{background:#e5e7eb;color:#6b7280;cursor:not-allowed;border:1px solid var(--border)}
+    .helper{margin-top:16px;background:#fafcff;border:1px solid var(--border);border-radius:18px;padding:16px}
+    .helper h2{margin:0 0 12px;font-size:1.15rem}
+    .helper-grid{display:grid;grid-template-columns:repeat(5,minmax(140px,1fr));gap:10px}
+    .helper-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px;font-size:.9rem;line-height:1.35}
+    .helper-card strong{display:block;margin-bottom:4px;color:var(--primary)}
+    .secret-menu{position:fixed;z-index:1000;min-width:230px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 45px rgba(15,23,42,.18);padding:10px;display:none}
+    .secret-menu.show{display:block;animation:pop .18s ease}.secret-menu-title{font-size:.8rem;color:var(--muted);margin:2px 4px 8px;font-weight:700}
+    .secret-menu button{width:100%;text-align:left;border-radius:12px;padding:10px 12px;background:var(--bad-soft);color:var(--danger);border:1px solid #fecaca;font-size:.92rem}
+    .particle{position:absolute;width:12px;height:12px;border-radius:50%;pointer-events:none;opacity:.9;animation:burst 650ms ease-out forwards}
+    .floating-check{position:absolute;font-size:2rem;font-weight:900;pointer-events:none;animation:floatUp 700ms ease-out forwards;z-index:5}
+    @keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+    @keyframes shake{0%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}100%{transform:translateX(0)}}
+    @keyframes pop{0%{transform:scale(.75);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+    @keyframes burst{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+    @keyframes floatUp{0%{transform:translateY(0) scale(.7);opacity:0}20%{transform:translateY(-8px) scale(1.1);opacity:1}100%{transform:translateY(-40px) scale(1);opacity:0}}
+    @media(max-width:1100px){.categories,.helper-grid{grid-template-columns:repeat(3,minmax(150px,1fr))}}
+    @media(max-width:760px){.categories,.helper-grid{grid-template-columns:repeat(2,minmax(140px,1fr))}.draggable-word{font-size:1.7rem}}
+    @media(max-width:520px){.categories,.helper-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="topbar">
+      <div>
+        <h1>Ordklasse-sortering</h1>
+        <p class="subtitle">Træk ordet ned i den rigtige ordklassekasse. Hver runde har en ligelig fordeling af ordklasser. Ved rigtigt svar kommer næste ord automatisk. Du kan se det seneste svar med knappen “Se sidste svar”. Ved fejl får eleven en forklaring og trykker Fortsæt. Brug “Se sidste svar” for at genbesøge det seneste svar.</p>
+        <div class="mode-badge" id="modeBadge">Normal mode</div>
+        <button class="secondary-btn toggle-btn" id="languageToggleBtn" type="button">Vis latinske betegnelser</button>
+        <div class="unlock-box" id="unlockBox">🏆 Sudden Death er låst op! Nu skal du klare 50 rigtige i træk. Én fejl sender dig helt tilbage til start.</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Point</span><span class="stat-value" id="score">0</span></div>
+        <div class="stat"><span class="stat-label">Rigtige i træk</span><span class="stat-value" id="streak">0</span></div>
+      </div>
+    </section>
+
+    <section class="panel instructions">
+      <div class="instructions-left">
+        <p><strong>Sådan gør du:</strong> Klik og træk ordet. Læs sætningen under ordet, og slip det i den ordklassekasse, du mener passer. Nogle ord kan i forskellige grammatiske systemer opføre sig som flere ordklasser; her følger spillet Dansk Sprognævns Retskrivningsordbog. I Sudden Death skal du klare 50 rigtige i træk. Begge spiltilstande har en ligelig fordeling af ordklasser.</p>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-top"><span id="roundLabel">Ord 1 af 20</span><span id="percentLabel">0%</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </section>
+
+    <section class="panel word-stage">
+      <p class="word-label">Træk dette ord til den rigtige ordklasse:</p>
+      <div id="wordHolder"></div>
+      <div class="context-sentence empty" id="contextSentence"></div>
+    </section>
+
+    <section class="categories" id="categories"></section>
+
+    <section class="panel">
+      <div class="feedback" id="feedback">Klar? Træk ordet til den ordklasse, du tror er rigtig.</div>
+      <div class="controls">
+        <button class="secondary-btn" id="restartBtn">Start forfra</button>
+        <button class="secondary-btn" id="lastAnswerBtn" style="display:none;">← Se sidste svar</button>
+        <button class="primary-btn" id="continueBtn" style="display:none;">Fortsæt</button>
+        <button class="danger-btn locked-mode" id="suddenDeathBtn" title="Gennemfør spillet én gang for at låse op">🔒 Sudden Death</button>
+        <button class="primary-btn" id="normalModeBtn" style="display:none;">Normal mode</button>
+        <button class="primary-btn" id="playAgainBtn" style="display:none;">Spil igen</button>
+      </div>
+    </section>
+
+    <section class="helper">
+      <h2>Mini-hjælp til ordklasser</h2>
+      <div class="helper-grid" id="helperGrid"></div>
+    </section>
+
+    <div class="secret-menu" id="secretMenu" aria-hidden="true">
+      <div class="secret-menu-title">Lærer-menu</div>
+      <button id="secretUnlockBtn">🔓 Unlock Sudden Death</button>
+    </div>
+  </main>
+
+  <script>
+    let categoryLanguage = "da";
+
+    const latinCategoryNames = {
+      "Navneord": "Substantiver",
+      "Udsagnsord": "Verber",
+      "Tillægsord": "Adjektiver",
+      "Stedord": "Pronominer",
+      "Kendeord": "Artikler/determinativer",
+      "Biord": "Adverbier",
+      "Forholdsord": "Præpositioner",
+      "Bindeord": "Konjunktioner",
+      "Talord": "Numeralier",
+      "Udråbsord": "Interjektioner"
+    };
+
+    function displayCategory(category) {
+      return categoryLanguage === "latin" ? (latinCategoryNames[category] || category) : category;
+    }
+
+    const categories = [
+      { name:"Navneord", hint:"person, ting, dyr, sted eller begreb", help:"Ting, personer, dyr, steder og begreber. Kan ofte få en/et foran." },
+      { name:"Udsagnsord", hint:"noget man gør, eller noget der sker", help:"Noget man gør, eller noget der sker. Kan ofte få at foran." },
+      { name:"Tillægsord", hint:"beskriver noget", help:"Beskriver noget. Hvordan er det?" },
+      { name:"Stedord", hint:"står i stedet for navneord", help:"Står i stedet for navneord. Fx jeg, du, hun, vi." },
+      { name:"Kendeord", hint:"lille ord foran navneord", help:"Lille ord foran navneord." },
+      { name:"Biord", hint:"hvordan, hvor, hvornår, hvor meget", help:"Fortæller fx hvordan, hvornår, hvor eller hvor meget." },
+      { name:"Forholdsord", hint:"fx i, på, under, med", help:"Viser forhold. Fx i, på, under, med, til." },
+      { name:"Bindeord", hint:"binder sammen", help:"Binder ord eller sætninger sammen. Fx og, men, fordi." },
+      { name:"Talord", hint:"antal eller rækkefølge", help:"Viser antal eller rækkefølge. Fx to, femte." },
+      { name:"Udråbsord", hint:"reaktion eller følelse", help:"Reaktioner og udbrud. Fx wow, av, øv." }
+    ];
+
+    const categoryExplainers = {
+      "Navneord": { rule:"Navneord er ord for personer, ting, dyr, steder, fænomener eller begreber.", tests:["Man kan ofte sætte en eller et foran.","Ordet kan tit bøjes i ental/flertal.","Det kan ofte være noget, man kan eje, se, tale om eller tænke på."], examples:"hund, skole, computer, venskab, glæde" },
+      "Udsagnsord": { rule:"Udsagnsord er ord for handlinger, tilstande eller noget, der sker.", tests:["Man kan ofte sætte at foran grundformen.","Man kan ofte sætte jeg foran i nutid.","Ordet kan normalt bøjes i tid: skriver → skrev."], examples:"løber, skriver, tænker, danser, klatrer" },
+      "Tillægsord": { rule:"Tillægsord beskriver navneord. De fortæller, hvordan nogen eller noget er.", tests:["Spørg: Hvordan er personen, tingen eller stedet?","Det kan ofte sættes foran et navneord.","Mange tillægsord kan gradbøjes."], examples:"sjov, gammel, hurtig, blå, nysgerrig, mange, flere, adskillige, samtlige, visse, samme" },
+      "Stedord": { rule:"Stedord står i stedet for navneord eller viser hen til personer, ting eller ejerskab.", tests:["Ordet kan ofte erstatte et navn eller et navneord.","Det kan pege på en person.","Det kan vise ejerskab."], examples:"jeg, du, hun, vi, mig, hans, nogle" },
+      "Kendeord": { rule:"Kendeord står foran navneord og bestemmer, udpeger eller afgrænser navneordet.", tests:["Det står typisk foran et navneord: en bog, et hus.","Det kan vise bestemthed eller ubestemthed: en bog, et hus.","Hvis ordet fungerer som artikel eller bestemmer navneordet direkte, passer det ofte her."], examples:"en, et" },
+      "Biord": { rule:"Biord giver ekstra information om en handling, et tillægsord eller hele sætningen.", tests:["Spørg: Hvordan, hvor, hvornår, hvor ofte eller hvor meget?","Det kan fortælle hvordan noget sker.","Det kan fortælle om tid, sted, grad eller holdning."], examples:"hurtigt, meget, nu, aldrig, tydeligt" },
+      "Forholdsord": { rule:"Forholdsord viser forhold mellem ord, ofte placering, retning, tid eller tilknytning.", tests:["Det kan ofte stå foran et navneord.","Det viser hvor noget er eller hvor det går hen.","Det skaber en relation mellem to dele af sætningen."], examples:"på, under, med, i, til, mellem" },
+      "Bindeord": { rule:"Bindeord binder ord, sætningsdele eller hele sætninger sammen.", tests:["Det kan forbinde to ord.","Det kan forbinde to sætninger.","Det kan vise tilføjelse, modsætning, årsag eller betingelse."], examples:"og, men, fordi, eller, hvis, selvom" },
+      "Talord": { rule:"Talord viser antal eller rækkefølge.", tests:["Spørg: Hvor mange?","Spørg: Hvilken nummer i rækken?","Talord handler om antal eller placering i en rækkefølge."], examples:"to, tre, fem, første, niende" },
+      "Udråbsord": { rule:"Udråbsord er små udbrud, lyde eller reaktioner.", tests:["Ordet kan ofte stå alene med udråbstegn.","Det viser tit følelse, smerte, overraskelse eller glæde.","Det er ikke nødvendigvis en del af sætningens grammatiske kerne."], examples:"wow, av, øv, pyha, hurra" }
+    };
+
+    const words = [
+      {word:"hund",category:"Navneord",explanation:"Man kan sige 'en hund', så det er et navneord."},
+      {word:"venskab",category:"Navneord",explanation:"Et begreb. Man kan sige 'et venskab'."},
+      {word:"skole",category:"Navneord",explanation:"Man kan sige 'en skole'."},
+      {word:"computer",category:"Navneord",explanation:"En ting. Man kan sige 'en computer'."},
+      {word:"lærer",category:"Navneord",explanation:"En person. Man kan sige 'en lærer'."},
+      {word:"klasse",category:"Navneord",explanation:"Man kan sige 'en klasse'."},
+      {word:"bord",category:"Navneord",explanation:"En ting. Man kan sige 'et bord'."},
+      {word:"telefon",category:"Navneord",explanation:"En ting. Man kan sige 'en telefon'."},
+      {word:"glæde",category:"Navneord",explanation:"Et begreb eller en følelse. Man kan sige 'en glæde'."},
+      {word:"by",category:"Navneord",explanation:"Et sted. Man kan sige 'en by'."},
+      {word:"cykel",category:"Navneord",explanation:"En ting. Man kan sige 'en cykel'."},
+      {word:"bog",category:"Navneord",explanation:"En ting. Man kan sige 'en bog'."},
+      {word:"taske",category:"Navneord",explanation:"En ting. Man kan sige 'en taske'."},
+      {word:"vindue",category:"Navneord",explanation:"En ting. Man kan sige 'et vindue'."},
+      {word:"ven",category:"Navneord",explanation:"En person. Man kan sige 'en ven'."},
+      {word:"elev",category:"Navneord",explanation:"En person. Man kan sige 'en elev'."},
+      {word:"opgave",category:"Navneord",explanation:"En ting eller aktivitet. Man kan sige 'en opgave'."},
+      {word:"film",category:"Navneord",explanation:"En ting. Man kan sige 'en film'."},
+      {word:"pause",category:"Navneord",explanation:"En periode. Man kan sige 'en pause'."},
+      {word:"spil",category:"Navneord",explanation:"I sætningen er spil en ting, man kan spille. Man kan sige et spil, så det er et navneord.",sentence:"Jeg spiller et spil i frikvarteret."},
+      {word:"blyant",category:"Navneord",explanation:"En ting. Man kan sige 'en blyant'."},
+      {word:"stol",category:"Navneord",explanation:"En ting. Man kan sige 'en stol'."},
+      {word:"kat",category:"Navneord",explanation:"Et dyr. Man kan sige 'en kat'."},
+      {word:"legeplads",category:"Navneord",explanation:"Et sted. Man kan sige 'en legeplads'."},
+      {word:"frikvarter",category:"Navneord",explanation:"En pause i skolen. Man kan sige 'et frikvarter'."},
+
+      {word:"løber",category:"Udsagnsord",explanation:"I sætningen er det noget, eleven gør. Man kan sige 'at løbe'.",sentence:"Eleven løber rundt i skolegården."},
+      {word:"spiller",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at spille'.",sentence:"Eleven spiller et spil efter skole."},
+      {word:"tænker",category:"Udsagnsord",explanation:"Det er noget, man gør. Man kan sige 'at tænke'."},
+      {word:"skriver",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at skrive'."},
+      {word:"læser",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at læse'.",sentence:"Eleven læser teksten højt."},
+      {word:"hopper",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at hoppe'.",sentence:"Eleven hopper over stregen."},
+      {word:"sover",category:"Udsagnsord",explanation:"Det er noget, man gør. Man kan sige 'at sove'."},
+      {word:"griner",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at grine'."},
+      {word:"bygger",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at bygge'.",sentence:"Eleven bygger en figur af klodser."},
+      {word:"forklarer",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at forklare'.",sentence:"Eleven forklarer svaret for klassen."},
+      {word:"hjælper",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at hjælpe'.",sentence:"Eleven hjælper sin makker med opgaven."},
+      {word:"danser",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at danse'.",sentence:"Eleven danser til musikken."},
+      {word:"tegner",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at tegne'.",sentence:"Eleven tegner en flot plakat."},
+      {word:"synger",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at synge'.",sentence:"Eleven synger i musiklokalet."},
+      {word:"kører",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at køre'.",sentence:"Eleven kører hjem på cykel."},
+      {word:"smiler",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at smile'.",sentence:"Eleven smiler til sin ven."},
+      {word:"spiser",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at spise'."},
+      {word:"drikker",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at drikke'."},
+      {word:"åbner",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at åbne'.",sentence:"Eleven åbner bogen."},
+      {word:"lukker",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at lukke'.",sentence:"Eleven lukker døren."},
+      {word:"vælger",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at vælge'."},
+      {word:"starter",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at starte'.",sentence:"Eleven starter spillet."},
+      {word:"slutter",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at slutte'.",sentence:"Eleven slutter fremlæggelsen."},
+      {word:"kigger",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at kigge'."},
+      {word:"hører",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at høre'.",sentence:"Eleven hører en lyd i gangen."},
+      {word:"finder",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at finde'."},
+      {word:"maler",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at male'.",sentence:"Eleven maler et billede."},
+      {word:"klapper",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at klappe'.",sentence:"Eleven klapper efter fremlæggelsen."},
+      {word:"vasker",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at vaske'.",sentence:"Eleven vasker hænder."},
+      {word:"bager",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at bage'.",sentence:"Eleven bager boller i madkundskab."},
+      {word:"samler",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at samle'.",sentence:"Eleven samler papirerne op."},
+      {word:"træner",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at træne'.",sentence:"Eleven træner til kampen."},
+      {word:"lytter",category:"Udsagnsord",explanation:"Det er en handling. Man kan sige 'at lytte'."},
+      {word:"klatrer",category:"Udsagnsord",explanation:"I sætningen er det en handling. Man kan sige 'at klatre'.",sentence:"Eleven klatrer op ad væggen."},
+
+      {word:"sjov",category:"Tillægsord",explanation:"Beskriver hvordan noget er."},
+      {word:"gammel",category:"Tillægsord",explanation:"Fortæller hvordan noget er."},
+      {word:"hurtig",category:"Tillægsord",explanation:"Beskriver en person eller ting."},
+      {word:"træt",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"klog",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"blå",category:"Tillægsord",explanation:"Beskriver farven på noget."},
+      {word:"svær",category:"Tillægsord",explanation:"Beskriver hvordan en opgave eller ting er."},
+      {word:"nem",category:"Tillægsord",explanation:"Beskriver hvordan noget er."},
+      {word:"venlig",category:"Tillægsord",explanation:"Beskriver hvordan en person er."},
+      {word:"modig",category:"Tillægsord",explanation:"Beskriver hvordan en person er."},
+      {word:"mærkelig",category:"Tillægsord",explanation:"Beskriver hvordan noget er."},
+      {word:"stor",category:"Tillægsord",explanation:"Beskriver størrelsen på noget."},
+      {word:"lille",category:"Tillægsord",explanation:"Beskriver størrelsen på noget."},
+      {word:"rød",category:"Tillægsord",explanation:"Beskriver farven på noget."},
+      {word:"grøn",category:"Tillægsord",explanation:"Beskriver farven på noget."},
+      {word:"varm",category:"Tillægsord",explanation:"Beskriver hvordan noget føles."},
+      {word:"kold",category:"Tillægsord",explanation:"Beskriver hvordan noget føles."},
+      {word:"glad",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"sur",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"stærk",category:"Tillægsord",explanation:"Beskriver en egenskab."},
+      {word:"svag",category:"Tillægsord",explanation:"Beskriver en egenskab."},
+      {word:"ny",category:"Tillægsord",explanation:"Beskriver hvordan noget er i forhold til alder."},
+      {word:"kedelig",category:"Tillægsord",explanation:"Beskriver hvordan noget er."},
+      {word:"spændende",category:"Tillægsord",explanation:"Beskriver hvordan noget opleves."},
+      {word:"vigtig",category:"Tillægsord",explanation:"Beskriver hvor betydningsfuldt noget er."},
+      {word:"gul",category:"Tillægsord",explanation:"Beskriver farven på noget."},
+      {word:"lilla",category:"Tillægsord",explanation:"Beskriver farven på noget."},
+      {word:"sulten",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"tørstig",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+      {word:"farlig",category:"Tillægsord",explanation:"Beskriver hvordan noget eller nogen er."},
+      {word:"tryg",category:"Tillægsord",explanation:"Beskriver hvordan nogen eller noget føles."},
+      {word:"dygtig",category:"Tillægsord",explanation:"Beskriver hvordan nogen er til noget."},
+      {word:"nysgerrig",category:"Tillægsord",explanation:"Beskriver hvordan nogen er."},
+
+      {word:"jeg",category:"Stedord",explanation:"Står i stedet for et navn."},
+      {word:"hun",category:"Stedord",explanation:"Står i stedet for en person."},
+      {word:"vi",category:"Stedord",explanation:"Henviser til personer uden at nævne navne."},
+      {word:"du",category:"Stedord",explanation:"Står i stedet for navnet på den, man taler til."},
+      {word:"han",category:"Stedord",explanation:"Står i stedet for en persons navn."},
+      {word:"os",category:"Stedord",explanation:"Står i stedet for en gruppe, hvor taleren er med."},
+      {word:"mig",category:"Stedord",explanation:"Står i stedet for talerens navn."},
+      {word:"din",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"sin",category:"Stedord",explanation:"Viser tilbage til personen i sætningen."},
+      {word:"ham",category:"Stedord",explanation:"Står i stedet for en persons navn."},
+      {word:"hende",category:"Stedord",explanation:"Står i stedet for en persons navn."},
+      {word:"dem",category:"Stedord",explanation:"Henviser til flere personer eller ting."},
+      {word:"min",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"mit",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"vores",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"jeres",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"deres",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"sig",category:"Stedord",explanation:"Viser tilbage til personen i sætningen."},
+      {word:"dig",category:"Stedord",explanation:"Står i stedet for navnet på den, man taler til."},
+      {word:"jer",category:"Stedord",explanation:"Står i stedet for navnene på dem, man taler til."},
+      {word:"hans",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+      {word:"hendes",category:"Stedord",explanation:"Viser hvem noget tilhører."},
+
+      {word:"en",category:"Kendeord",explanation:"Står foran navneord, fx 'en bog'."},
+      {word:"et",category:"Kendeord",explanation:"Står foran navneord, fx 'et hus'."},
+      {word:"nogle",category:"Stedord",explanation:"I sætningen står nogle i stedet for nogle personer eller ting, der allerede er nævnt eller peget på. Dansk Sprognævns Retskrivningsordbog klassificerer ordet som et stedord."},
+      {word:"denne",category:"Stedord",explanation:"I sætningen står denne i stedet for noget, der allerede er nævnt eller peget på. Derfor er det et stedord."},
+      {word:"dette",category:"Stedord",explanation:"Her står dette i stedet for noget, der allerede er nævnt eller peget på. Derfor er det et stedord.",sentence:"Dette er vigtigt at huske."},
+      {word:"disse",category:"Stedord",explanation:"I sætningen står disse i stedet for nogle personer eller ting, der allerede er nævnt eller peget på. Derfor er det et stedord."},
+      {word:"hver",category:"Stedord",explanation:"I sætningen bruges hver om den enkelte i en gruppe. Derfor er det et stedord her.",sentence:"Hver gør sit bedste."},
+      {word:"hvert",category:"Stedord",explanation:"I sætningen står hvert i stedet for hvert enkelt eksemplar eller hvert enkelt punkt, der allerede er nævnt. Derfor er det et stedord."},
+      {word:"flere",category:"Tillægsord",explanation:"I sætningen beskriver flere navneordet familier ved at fortælle, at der er mere end én. Derfor er det et tillægsord her."},
+      {word:"mange",category:"Tillægsord",explanation:"I sætningen beskriver mange navneordet fugle ved at fortælle, at der er et stort antal. Dansk Sprognævns Retskrivningsordbog klassificerer ordet som et tillægsord."},
+      {word:"adskillige",category:"Tillægsord",explanation:"I sætningen beskriver adskillige navneordet spørgsmål ved at fortælle, at der er mange af dem. Dansk Sprognævn/Dansk Ordbog klassificerer ordet som et tillægsord."},
+      {word:"samtlige",category:"Tillægsord",explanation:"I sætningen beskriver samtlige navneordet stole ved at fortælle, at det gælder dem alle. Dansk Sprognævns Retskrivningsordbog klassificerer ordet som et tillægsord."},
+      {word:"visse",category:"Tillægsord",explanation:"I sætningen beskriver visse navneordet regler ved at afgrænse hvilke regler der gælder. Dansk Sprognævns Retskrivningsordbog klassificerer ordet som et tillægsord."},
+      {word:"enhver",category:"Stedord",explanation:"I sætningen står i stedet for en person i betydningen alle personer. Derfor er det et stedord her.",sentence:"Enhver kan være med."},
+      {word:"samme",category:"Tillægsord",explanation:"I sætningen beskriver samme navneordet melodi ved at fortælle, at melodien er identisk med en tidligere. Dansk Sprognævns Retskrivningsordbog klassificerer ordet som et tillægsord."},
+
+      {word:"hurtigt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"meget",category:"Biord",explanation:"Fortæller hvor meget."},
+      {word:"nu",category:"Biord",explanation:"Fortæller hvornår."},
+      {word:"aldrig",category:"Biord",explanation:"Fortæller hvor ofte eller om noget ikke sker."},
+      {word:"altid",category:"Biord",explanation:"Fortæller hvor ofte noget sker."},
+      {word:"her",category:"Biord",explanation:"Fortæller hvor noget er."},
+      {word:"der",category:"Biord",explanation:"I sætningen fortæller der, hvor tasken ligger. Derfor er det et biord her.",sentence:"Tasken ligger der."},
+      {word:"måske",category:"Biord",explanation:"Fortæller noget om usikkerhed."},
+      {word:"ofte",category:"Biord",explanation:"Fortæller hvor tit noget sker."},
+      {word:"roligt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"snart",category:"Biord",explanation:"Fortæller hvornår noget sker."},
+      {word:"virkelig",category:"Biord",explanation:"Forstærker et andet ord."},
+      {word:"langsomt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"pænt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"ude",category:"Biord",explanation:"Fortæller hvor noget er."},
+      {word:"inde",category:"Biord",explanation:"Fortæller hvor noget er."},
+      {word:"bort",category:"Biord",explanation:"Fortæller retning."},
+      {word:"senere",category:"Biord",explanation:"Fortæller hvornår noget sker.",sentence:"Vi spiser senere i dag."},
+      {word:"tidligt",category:"Biord",explanation:"Fortæller hvornår noget sker."},
+      {word:"sjældent",category:"Biord",explanation:"Fortæller hvor ofte noget sker."},
+      {word:"næsten",category:"Biord",explanation:"Fortæller noget om grad."},
+      {word:"helt",category:"Biord",explanation:"Fortæller noget om grad."},
+      {word:"tydeligt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"forsigtigt",category:"Biord",explanation:"Fortæller hvordan noget sker."},
+      {word:"pludselig",category:"Biord",explanation:"Fortæller hvordan eller hvornår noget sker."},
+      {word:"straks",category:"Biord",explanation:"Fortæller hvornår noget sker."},
+      {word:"længe",category:"Biord",explanation:"Fortæller hvor lang tid noget sker."},
+      {word:"desværre",category:"Biord",explanation:"Fortæller noget om holdningen til hele sætningen."},
+      {word:"heldigvis",category:"Biord",explanation:"Fortæller noget om holdningen til hele sætningen."},
+      {word:"før",category:"Biord",explanation:"I sætningen står før alene og fortæller om tidspunktet. Derfor er det et biord her."},
+      {word:"af",category:"Biord",explanation:"I sætningen står af som en partikel til udsagnsordet tog og har ikke en styrelse efter sig. Derfor er det et biord her."},
+
+      {word:"på",category:"Forholdsord",explanation:"Viser et forhold, fx 'på bordet'."},
+      {word:"under",category:"Forholdsord",explanation:"Viser placering eller forhold."},
+      {word:"med",category:"Forholdsord",explanation:"I sætningen viser med forholdet mellem eleven og vennen. Derfor er det et forholdsord.",sentence:"Eleven går med sin ven."},
+      {word:"i",category:"Forholdsord",explanation:"Viser placering eller forhold, fx 'i tasken'."},
+      {word:"til",category:"Forholdsord",explanation:"Viser retning eller forhold, fx 'til skole'."},
+      {word:"fra",category:"Forholdsord",explanation:"Viser hvor noget kommer fra."},
+      {word:"ved",category:"Forholdsord",explanation:"Viser placering eller forhold."},
+      {word:"mellem",category:"Forholdsord",explanation:"Viser placering eller forhold mellem ting."},
+      {word:"foran",category:"Forholdsord",explanation:"Viser placering."},
+      {word:"bag",category:"Forholdsord",explanation:"Viser placering."},
+      {word:"før",category:"Forholdsord",explanation:"I sætningen står før foran navneordet træningen og viser et tidsforhold. Derfor er det et forholdsord her."},
+      {word:"gennem",category:"Forholdsord",explanation:"Viser retning eller bevægelse."},
+      {word:"mod",category:"Forholdsord",explanation:"Viser retning eller forhold."},
+      {word:"hos",category:"Forholdsord",explanation:"Viser placering eller tilknytning."},
+      {word:"uden",category:"Forholdsord",explanation:"I sætningen viser uden, at eleven ikke har sin bog med. Derfor er det et forholdsord.",sentence:"Eleven kom uden sin bog."},
+      {word:"af",category:"Forholdsord",explanation:"I sætningen står af foran navneordet træ og viser et forhold mellem bordet og materialet. Derfor er det et forholdsord her."},
+      {word:"langs",category:"Forholdsord",explanation:"Viser placering eller retning."},
+      {word:"igennem",category:"Forholdsord",explanation:"Viser bevægelse gennem noget."},
+      {word:"imod",category:"Forholdsord",explanation:"Viser retning eller forhold."},
+      {word:"omkring",category:"Forholdsord",explanation:"Viser placering eller forhold omkring noget."},
+
+      {word:"og",category:"Bindeord",explanation:"Binder ord eller sætninger sammen."},
+      {word:"men",category:"Bindeord",explanation:"Binder sammen og viser modsætning."},
+      {word:"fordi",category:"Bindeord",explanation:"Binder sammen og giver en forklaring."},
+      {word:"eller",category:"Bindeord",explanation:"Binder muligheder sammen."},
+      {word:"hvis",category:"Bindeord",explanation:"Binder sammen og viser en betingelse."},
+      {word:"selvom",category:"Bindeord",explanation:"Binder sammen og viser en modsætning."},
+      {word:"mens",category:"Bindeord",explanation:"Binder sammen og viser at noget sker samtidig."},
+      {word:"inden",category:"Bindeord",explanation:"I sætningen binder inden to dele sammen og fortæller om tid. Derfor er det et bindeord.",sentence:"Jeg læser teksten, inden timen starter."},
+      {word:"før",category:"Bindeord",explanation:"I sætningen binder før to dele sammen: en helsætning og en ledsætning. Derfor er det et bindeord her."},
+      {word:"ligesom",category:"Bindeord",explanation:"Binder sammen og viser sammenligning."},
+      {word:"dersom",category:"Bindeord",explanation:"Binder sammen og viser en betingelse."},
+      {word:"idet",category:"Bindeord",explanation:"Binder sammen og kan vise tid eller årsag."},
+      {word:"skønt",category:"Bindeord",explanation:"I sætningen binder skønt to dele sammen og viser en modsætning. Derfor er det et bindeord.",sentence:"Jeg gik ud, skønt det regnede."},
+      {word:"eftersom",category:"Bindeord",explanation:"Binder sammen og giver en forklaring."},
+      {word:"såfremt",category:"Bindeord",explanation:"Binder sammen og viser en betingelse."},
+      {word:"hvorimod",category:"Bindeord",explanation:"Binder sammen og viser modsætning."},
+      {word:"medmindre",category:"Bindeord",explanation:"Binder sammen og viser en betingelse."},
+
+      {word:"tre",category:"Talord",explanation:"Viser antal."},
+      {word:"første",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"ni",category:"Talord",explanation:"Viser antal."},
+      {word:"to",category:"Talord",explanation:"Viser antal."},
+      {word:"fem",category:"Talord",explanation:"Viser antal."},
+      {word:"ti",category:"Talord",explanation:"Viser antal."},
+      {word:"tredje",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"hundrede",category:"Talord",explanation:"Viser antal."},
+      {word:"syvende",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"fire",category:"Talord",explanation:"Viser antal."},
+      {word:"seks",category:"Talord",explanation:"Viser antal."},
+      {word:"otte",category:"Talord",explanation:"Viser antal."},
+      {word:"elleve",category:"Talord",explanation:"Viser antal."},
+      {word:"tolv",category:"Talord",explanation:"Viser antal."},
+      {word:"tyve",category:"Talord",explanation:"Viser antal."},
+      {word:"fjerde",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"femte",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"sjette",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"ottende",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"syv",category:"Talord",explanation:"Viser antal."},
+      {word:"tretten",category:"Talord",explanation:"Viser antal."},
+      {word:"fjorten",category:"Talord",explanation:"Viser antal."},
+      {word:"halvtreds",category:"Talord",explanation:"Viser antal."},
+      {word:"niende",category:"Talord",explanation:"Viser rækkefølge."},
+      {word:"tiende",category:"Talord",explanation:"Viser rækkefølge."},
+
+      {word:"wow",category:"Udråbsord",explanation:"Et udbrud eller en reaktion."},
+      {word:"av",category:"Udråbsord",explanation:"Et udbrud, der viser følelse eller smerte."},
+      {word:"øv",category:"Udråbsord",explanation:"I sætningen er øv et udbrud, der viser skuffelse eller irritation. Derfor er det et udråbsord.",sentence:"Øv! Jeg tabte spillet."},
+      {word:"pyha",category:"Udråbsord",explanation:"Et udbrud, der viser lettelse eller træthed."},
+      {word:"hurra",category:"Udråbsord",explanation:"Et udbrud, der viser glæde."},
+      {word:"åh",category:"Udråbsord",explanation:"Et udbrud, der viser følelse."},
+      {word:"ups",category:"Udråbsord",explanation:"Et udbrud, når man laver en fejl."},
+      {word:"haha",category:"Udråbsord",explanation:"Et udbrud, der viser latter."},
+      {word:"hov",category:"Udråbsord",explanation:"Et udbrud, når man opdager noget."},
+      {word:"næh",category:"Udråbsord",explanation:"Et udbrud, der viser overraskelse."},
+      {word:"uha",category:"Udråbsord",explanation:"Et udbrud, der viser bekymring eller reaktion."},
+      {word:"juhu",category:"Udråbsord",explanation:"Et udbrud, der viser glæde."},
+      {word:"ad",category:"Udråbsord",explanation:"Et udbrud, der viser væmmelse."},
+      {word:"shh",category:"Udråbsord",explanation:"Et udbrud eller en lyd, der beder om stilhed."},
+      {word:"bravo",category:"Udråbsord",explanation:"Et udbrud, der viser ros."},
+      {word:"ak",category:"Udråbsord",explanation:"Et udbrud, der viser beklagelse."},
+      {word:"tja",category:"Udråbsord",explanation:"Et udbrud, der viser tøven."}
+    ];
+
+    const contextNeededWords = new Set(words.filter(w => w.sentence).map(w => w.word));
+
+    let gameWords = [];
+    let currentIndex = 0, score = 0, streak = 0;
+    let currentWordSolved = false;
+    let autoNextTimer = null;
+    let currentMode = "normal";
+    let suddenDeathUnlocked = localStorage.getItem("ordklasseSuddenDeathUnlocked") === "true";
+    let pendingAfterWrong = null;
+    let answerHistory = [];
+
+    const categoriesEl = document.getElementById("categories");
+    const helperGrid = document.getElementById("helperGrid");
+    const wordHolder = document.getElementById("wordHolder");
+    const contextSentenceEl = document.getElementById("contextSentence");
+    const feedbackEl = document.getElementById("feedback");
+    const scoreEl = document.getElementById("score");
+    const streakEl = document.getElementById("streak");
+    const roundLabel = document.getElementById("roundLabel");
+    const percentLabel = document.getElementById("percentLabel");
+    const progressFill = document.getElementById("progressFill");
+    const restartBtn = document.getElementById("restartBtn");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+    const continueBtn = document.getElementById("continueBtn");
+    const lastAnswerBtn = document.getElementById("lastAnswerBtn");
+    const suddenDeathBtn = document.getElementById("suddenDeathBtn");
+    const normalModeBtn = document.getElementById("normalModeBtn");
+    const languageToggleBtn = document.getElementById("languageToggleBtn");
+    const modeBadge = document.getElementById("modeBadge");
+    const unlockBox = document.getElementById("unlockBox");
+    const secretMenu = document.getElementById("secretMenu");
+    const secretUnlockBtn = document.getElementById("secretUnlockBtn");
+
+    function shuffle(arr){return [...arr].sort(()=>Math.random()-0.5)}
+    function getEvenRoundWords(roundLength){
+      const categoryNames = categories.map(cat => cat.name);
+      const baseCount = Math.floor(roundLength / categoryNames.length);
+      let extra = roundLength % categoryNames.length;
+      const randomizedCategories = shuffle(categoryNames);
+      const chosen = [];
+      const used = new Set();
+
+      randomizedCategories.forEach(categoryName => {
+        const targetCount = baseCount + (extra > 0 ? 1 : 0);
+        if (extra > 0) extra--;
+
+        const options = shuffle(words.filter(item => item.category === categoryName));
+        let addedForCategory = 0;
+
+        for (const item of options) {
+          if (addedForCategory >= targetCount) break;
+          const key = item.word + "|" + item.category + "|" + (item.sentence || "");
+          if (!used.has(key)) {
+            chosen.push(item);
+            used.add(key);
+            addedForCategory++;
+          }
+        }
+      });
+
+      // Safety fallback: if any category has too few words, fill the rest randomly.
+      const remainingPool = shuffle(words.filter(item => {
+        const key = item.word + "|" + item.category + "|" + (item.sentence || "");
+        return !used.has(key);
+      }));
+
+      while (chosen.length < roundLength && remainingPool.length > 0) {
+        const item = remainingPool.shift();
+        chosen.push(item);
+      }
+
+      return shuffle(chosen).slice(0, roundLength);
+    }
+    function escapeHTML(text){return String(text).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+    function escapeRegExp(text){
+      const specials = "\\^$.*+?()[]{}|";
+      return String(text).split("").map(ch => specials.includes(ch) ? "\\" + ch : ch).join("");
+    }
+    function highlightWordInSentence(sentence, word){
+      const regex = new RegExp(`(^|[^\\p{L}\\p{N}_])(${escapeRegExp(word)})(?=$|[^\\p{L}\\p{N}_])`, "iu");
+      return escapeHTML(sentence).replace(regex, `$1<span class="target-in-sentence">$2</span>`);
+    }
+    function needsContextSentence(item){return true}
+    const sentenceOverrides = {
+      "Navneord|hund":"Naboens hund gør i haven.",
+      "Navneord|venskab":"Deres venskab begyndte i første klasse.",
+      "Navneord|skole":"Min skole ligger tæt ved stationen.",
+      "Navneord|computer":"En computer står på skrivebordet.",
+      "Navneord|lærer":"Min lærer skriver dagens plan på tavlen.",
+      "Navneord|klasse":"Vores klasse besøger biblioteket.",
+      "Navneord|bord":"Et bord står midt i lokalet.",
+      "Navneord|telefon":"Min telefon ligger i tasken.",
+      "Navneord|glæde":"Stor glæde fyldte rummet efter sejren.",
+      "Navneord|by":"En by kan have mange små gader.",
+      "Navneord|cykel":"Min cykel står ved stativet.",
+      "Navneord|bog":"En bog lå åben på sofaen.",
+      "Navneord|taske":"Sofies taske hænger på knagen.",
+      "Navneord|vindue":"Et vindue stod åbent mod gården.",
+      "Navneord|ven":"En ven ventede ved porten.",
+      "Navneord|elev":"En elev rakte hånden op.",
+      "Navneord|opgave":"En opgave lå klar på bordet.",
+      "Navneord|film":"Vi så en film om rummet.",
+      "Navneord|pause":"Efter frokost kom en kort pause.",
+      "Navneord|spil":"Familien fandt et spil frem efter maden.",
+      "Navneord|blyant":"En blyant trillede ned fra bordet.",
+      "Navneord|stol":"Der står en stol ved vinduet.",
+      "Navneord|kat":"En kat sov i solen.",
+      "Navneord|legeplads":"En legeplads kan være fuld af gynger.",
+      "Navneord|frikvarter":"Et frikvarter giver tid til frisk luft.",
+
+      "Udsagnsord|løber":"Maja løber hen til bussen.",
+      "Udsagnsord|spiller":"Noah spiller kort med sin familie.",
+      "Udsagnsord|tænker":"Asta tænker længe over svaret.",
+      "Udsagnsord|skriver":"Oskar skriver sit navn øverst.",
+      "Udsagnsord|læser":"Liva læser en besked på tavlen.",
+      "Udsagnsord|hopper":"Emil hopper over en vandpyt.",
+      "Udsagnsord|sover":"Lillebror sover på sofaen.",
+      "Udsagnsord|griner":"Klassen griner af den sjove historie.",
+      "Udsagnsord|bygger":"Holdet bygger et tårn af klodser.",
+      "Udsagnsord|forklarer":"Læreren forklarer reglen med et eksempel.",
+      "Udsagnsord|hjælper":"Ida hjælper sin ven med jakken.",
+      "Udsagnsord|danser":"Aisha danser til musikken i salen.",
+      "Udsagnsord|tegner":"Malik tegner et kort over byen.",
+      "Udsagnsord|synger":"Koret synger en ny sang.",
+      "Udsagnsord|kører":"Bussen kører gennem byen.",
+      "Udsagnsord|smiler":"Far smiler, da han ser tegningen.",
+      "Udsagnsord|spiser":"Vi spiser suppe ved køkkenbordet.",
+      "Udsagnsord|drikker":"Katten drikker vand af skålen.",
+      "Udsagnsord|åbner":"Sara åbner vinduet for frisk luft.",
+      "Udsagnsord|lukker":"Vagten lukker døren efter pausen.",
+      "Udsagnsord|vælger":"Holdet vælger en ny anfører.",
+      "Udsagnsord|starter":"Timeren starter efter tre sekunder.",
+      "Udsagnsord|slutter":"Filmen slutter med en sang.",
+      "Udsagnsord|kigger":"Mikkel kigger ud ad vinduet.",
+      "Udsagnsord|hører":"Anna hører musik i hovedtelefonerne.",
+      "Udsagnsord|finder":"Jonas finder nøglen under måtten.",
+      "Udsagnsord|maler":"Kunstneren maler himlen mørkeblå.",
+      "Udsagnsord|klapper":"Publikum klapper efter koncerten.",
+      "Udsagnsord|vasker":"Nora vasker penslerne efter billedkunst.",
+      "Udsagnsord|bager":"Mor bager brød søndag morgen.",
+      "Udsagnsord|samler":"Børnene samler kastanjer i parken.",
+      "Udsagnsord|træner":"Holdet træner på banen hver tirsdag.",
+      "Udsagnsord|lytter":"Eleverne lytter til fortællingen.",
+      "Udsagnsord|klatrer":"Katten klatrer op i træet.",
+
+      "Tillægsord|sjov":"En sjov besked fik alle til at smile.",
+      "Tillægsord|gammel":"Stolen er gammel og knirker lidt.",
+      "Tillægsord|hurtig":"En hurtig bil susede forbi.",
+      "Tillægsord|træt":"Noah er træt efter fodboldtræning.",
+      "Tillægsord|klog":"Løsningen var klog og sparede tid.",
+      "Tillægsord|blå":"Den blå kop står i skabet.",
+      "Tillægsord|svær":"Prøven var svær, men spændende.",
+      "Tillægsord|nem":"Opskriften er nem at følge.",
+      "Tillægsord|venlig":"En venlig nabo holdt døren.",
+      "Tillægsord|modig":"Pigen var modig og spurgte først.",
+      "Tillægsord|mærkelig":"En mærkelig lyd kom fra skabet.",
+      "Tillægsord|stor":"En stor ballon hang over scenen.",
+      "Tillægsord|lille":"Den lille nøgle passede til skuffen.",
+      "Tillægsord|rød":"En rød cykel stod ved muren.",
+      "Tillægsord|grøn":"Planten er grøn og står i vinduet.",
+      "Tillægsord|varm":"Suppen er varm endnu.",
+      "Tillægsord|kold":"Luften var kold om morgenen.",
+      "Tillægsord|glad":"Ella blev glad for brevet.",
+      "Tillægsord|sur":"Citronen smager sur.",
+      "Tillægsord|stærk":"En stærk vind rev i jakken.",
+      "Tillægsord|svag":"Stemmen var svag sidst på aftenen.",
+      "Tillægsord|ny":"Sofie har en ny jakke.",
+      "Tillægsord|kedelig":"Filmen var kedelig og varede længe.",
+      "Tillægsord|spændende":"En spændende bog lå på natbordet.",
+      "Tillægsord|vigtig":"Det var en vigtig besked.",
+      "Tillægsord|gul":"En gul bus holdt ved stoppestedet.",
+      "Tillægsord|lilla":"Den lilla taske er min.",
+      "Tillægsord|sulten":"Jeg blev sulten efter svømning.",
+      "Tillægsord|tørstig":"Løberen var tørstig efter turen.",
+      "Tillægsord|farlig":"Isen var farlig at gå på.",
+      "Tillægsord|tryg":"Sofia følte sig tryg hos bedstemor.",
+      "Tillægsord|dygtig":"Amina er dygtig til at regne.",
+      "Tillægsord|nysgerrig":"Drengen var nysgerrig og kiggede ind.",
+
+      "Stedord|jeg":"Jeg pakker tasken før turen.",
+      "Stedord|hun":"Hun fandt billetten i lommen.",
+      "Stedord|vi":"Vi mødes foran hallen.",
+      "Stedord|du":"Du kan høre klokken herfra.",
+      "Stedord|han":"Han satte koppen på hylden.",
+      "Stedord|os":"Træneren roste os efter kampen.",
+      "Stedord|mig":"Læreren spurgte mig om svaret.",
+      "Stedord|din":"Din cykel står ved porten.",
+      "Stedord|sin":"Maja tog sin jakke på.",
+      "Stedord|ham":"Vi så ham ved stationen.",
+      "Stedord|hende":"Jeg gav hende min blyant.",
+      "Stedord|dem":"Laura lagde dem i skuffen.",
+      "Stedord|min":"Min madpakke ligger i tasken.",
+      "Stedord|mit":"Mit værelse er blevet ryddet op.",
+      "Stedord|vores":"Vores hold vandt finalen.",
+      "Stedord|jeres":"Jeres idé passer godt til planen.",
+      "Stedord|deres":"Deres hund løb hen til lågen.",
+      "Stedord|sig":"Han satte sig på bænken.",
+      "Stedord|dig":"Jeg ringer til dig senere.",
+      "Stedord|jer":"Vi venter på jer ved indgangen.",
+      "Stedord|hans":"Hans taske lå under stolen.",
+      "Stedord|hendes":"Hendes tegning hang på væggen.",
+      "Stedord|dette":"Dette overraskede hele gruppen.",
+      "Stedord|hver":"Hver fik et kort ved døren.",
+      "Stedord|enhver":"Enhver kan lære noget nyt.",
+
+      "Kendeord|en":"En blå bil holdt ved kantstenen.",
+      "Kendeord|et":"Et rødt æble lå i skålen.",
+      "Stedord|nogle":"Nogle spillede bold i gården.",
+      "Stedord|denne":"Denne hører til på hylden.",
+      "Stedord|disse":"Disse ligger i den øverste skuffe.",
+      "Stedord|hvert":"Hvert blev kontrolleret grundigt.",
+      "Tillægsord|flere":"Flere familier kom til festen.",
+      "Tillægsord|mange":"Mange fugle sad på taget.",
+      "Tillægsord|adskillige":"Adskillige spørgsmål blev stillet efter oplægget.",
+      "Tillægsord|samtlige":"Samtlige stole blev sat på plads.",
+      "Tillægsord|visse":"Visse regler gælder kun om vinteren.",
+      "Tillægsord|samme":"Samme melodi blev spillet igen.",
+
+      "Biord|hurtigt":"Bussen kørte hurtigt gennem rundkørslen.",
+      "Biord|meget":"Det regnede meget i nat.",
+      "Biord|nu":"Nu begynder filmen.",
+      "Biord|aldrig":"Sofie glemmer aldrig sin nøgle.",
+      "Biord|altid":"Mikkel kommer altid i god tid.",
+      "Biord|her":"Skoene står her ved døren.",
+      "Biord|der":"Tasken ligger der på hylden.",
+      "Biord|måske":"Måske kommer toget om lidt.",
+      "Biord|ofte":"Vi går ofte en tur efter aftensmad.",
+      "Biord|roligt":"Tal roligt, så alle kan høre dig.",
+      "Biord|snart":"Gæsterne kommer snart.",
+      "Biord|virkelig":"Historien var virkelig spændende.",
+      "Biord|langsomt":"Sneglen bevægede sig langsomt over stien.",
+      "Biord|pænt":"Skriv pænt i hæftet.",
+      "Biord|ude":"Børnene leger ude i gården.",
+      "Biord|inde":"Katten sover inde på tæppet.",
+      "Biord|bort":"Røgen drev bort med vinden.",
+      "Biord|senere":"Vi spiser senere i dag.",
+      "Biord|tidligt":"Bageren står tidligt op.",
+      "Biord|sjældent":"Det sner sjældent ved kysten.",
+      "Biord|næsten":"Glasset er næsten fuldt.",
+      "Biord|helt":"Vinduet er helt rent.",
+      "Biord|tydeligt":"Freja talte tydeligt foran klassen.",
+      "Biord|forsigtigt":"Liam løftede glasset forsigtigt.",
+      "Biord|pludselig":"Pludselig blev himlen mørk.",
+      "Biord|straks":"Brandalarmen ringede straks igen.",
+      "Biord|længe":"Vi ventede længe på bussen.",
+      "Biord|desværre":"Desværre var museet lukket.",
+      "Biord|heldigvis":"Heldigvis fandt vi nøglen.",
+      "Biord|før":"Jeg har set filmen før.",
+      "Biord|af":"Hun tog jakken af.",
+
+      "Forholdsord|på":"Koppen står på bordet.",
+      "Forholdsord|under":"Bolden trillede under sofaen.",
+      "Forholdsord|med":"Sara tegnede med en blå blyant.",
+      "Forholdsord|i":"Nøglen ligger i skålen.",
+      "Forholdsord|til":"Vi cykler til stranden.",
+      "Forholdsord|fra":"Brevet kom fra mormor.",
+      "Forholdsord|ved":"De mødtes ved springvandet.",
+      "Forholdsord|mellem":"Stien går mellem træerne.",
+      "Forholdsord|foran":"Bussen holder foran skolen.",
+      "Forholdsord|bag":"Skuret ligger bag huset.",
+      "Forholdsord|før":"Vi spiser før træningen.",
+      "Forholdsord|gennem":"Lyset faldt gennem vinduet.",
+      "Forholdsord|mod":"Skibet sejlede mod havnen.",
+      "Forholdsord|hos":"Vi spiste aftensmad hos farfar.",
+      "Forholdsord|uden":"Kagen blev bagt uden æg.",
+      "Forholdsord|af":"Bordet er lavet af træ.",
+      "Forholdsord|langs":"Vi gik langs åen.",
+      "Forholdsord|igennem":"Toget kørte igennem tunnelen.",
+      "Forholdsord|imod":"Holdet spillede imod naboskolen.",
+      "Forholdsord|omkring":"Børnene sad omkring bålet.",
+
+      "Bindeord|og":"Mia tog jakken på, og hun gik ud.",
+      "Bindeord|men":"Solen skinnede, men vinden var kold.",
+      "Bindeord|fordi":"Jeg tager jakken på, fordi det blæser.",
+      "Bindeord|eller":"Vi kan gå hjem, eller vi kan blive lidt længere.",
+      "Bindeord|hvis":"Vi spiller udenfor, hvis regnen stopper.",
+      "Bindeord|selvom":"Noah løb videre, selvom han var træt.",
+      "Bindeord|mens":"Liva tegnede, mens radioen spillede.",
+      "Bindeord|inden":"Jeg pakker tasken, inden bussen kommer.",
+      "Bindeord|før":"Vi vasker hænder, før vi spiser.",
+      "Bindeord|ligesom":"Maja svømmer hurtigt, ligesom hendes bror gør.",
+      "Bindeord|dersom":"Du får besked, dersom planen ændrer sig.",
+      "Bindeord|idet":"Hun smilede, idet døren gik op.",
+      "Bindeord|skønt":"Vi gik videre, skønt det regnede.",
+      "Bindeord|eftersom":"Vi blev inde, eftersom stormen tog til.",
+      "Bindeord|såfremt":"Turen bliver til noget, såfremt vejret holder.",
+      "Bindeord|hvorimod":"Sofie elsker suppe, hvorimod Malte helst vil have rugbrød.",
+      "Bindeord|medmindre":"Vi tager cyklerne, medmindre det begynder at sne.",
+
+      "Talord|tre":"Tre æbler lå i kurven.",
+      "Talord|første":"Den første gæst kom klokken otte.",
+      "Talord|ni":"Ni lamper lyste over scenen.",
+      "Talord|to":"To børn byggede en hule.",
+      "Talord|fem":"Fem kopper stod på bakken.",
+      "Talord|ti":"Ti minutter senere ringede klokken.",
+      "Talord|tredje":"Den tredje låge var låst.",
+      "Talord|hundrede":"Hundrede perler lå i æsken.",
+      "Talord|syvende":"Den syvende sang var den bedste.",
+      "Talord|fire":"Fire cykler stod ved stativet.",
+      "Talord|seks":"Seks stole blev hentet ind.",
+      "Talord|otte":"Otte vinduer stod åbne.",
+      "Talord|elleve":"Elleve spillere løb på banen.",
+      "Talord|tolv":"Tolv måneder danner et år.",
+      "Talord|tyve":"Tyve kroner lå i pungen.",
+      "Talord|fjerde":"Den fjerde side var revet ud.",
+      "Talord|femte":"Den femte elev læste højt.",
+      "Talord|sjette":"Den sjette række var tom.",
+      "Talord|ottende":"Den ottende tegning hang nederst.",
+      "Talord|syv":"Syv fugle sad på hegnet.",
+      "Talord|tretten":"Tretten lys brændte på kagen.",
+      "Talord|fjorten":"Fjorten dage gik hurtigt.",
+      "Talord|halvtreds":"Halvtreds mennesker stod i kø.",
+      "Talord|niende":"Den niende brik manglede.",
+      "Talord|tiende":"Den tiende gang lykkedes det.",
+
+      "Udråbsord|wow":"Wow! Den udsigt er flot.",
+      "Udråbsord|av":"Av! Jeg slog min tå.",
+      "Udråbsord|øv":"Øv! Min ballon sprang.",
+      "Udråbsord|pyha":"Pyha! Det var tæt på.",
+      "Udråbsord|hurra":"Hurra! Vi vandt finalen.",
+      "Udråbsord|åh":"Åh! Jeg glemte min nøgle.",
+      "Udråbsord|ups":"Ups! Jeg tabte blyanten.",
+      "Udråbsord|haha":"Haha! Den vittighed var sjov.",
+      "Udråbsord|hov":"Hov! Døren står åben.",
+      "Udråbsord|næh":"Næh! Der ligger en mønt.",
+      "Udråbsord|uha":"Uha! Den bakke er stejl.",
+      "Udråbsord|juhu":"Juhu! Ferien begynder i dag.",
+      "Udråbsord|ad":"Ad! Mælken er sur.",
+      "Udråbsord|shh":"Shh! Forestillingen starter.",
+      "Udråbsord|bravo":"Bravo! Det var flot spillet.",
+      "Udråbsord|ak":"Ak! Bussen er kørt.",
+      "Udråbsord|tja":"Tja, måske har du ret."
+    };
+    function makeSentence(item){
+      const override = sentenceOverrides[`${item.category}|${item.word}`];
+      if(override) return override;
+      if(item.sentence && item.sentence.trim()) return item.sentence;
+
+      const word = item.word;
+      const capitalized = word.charAt(0).toUpperCase() + word.slice(1);
+
+      const templates = {
+        "Navneord": `Jeg kan se en ${word} i klassen.`,
+        "Udsagnsord": `Eleven ${word} i timen.`,
+        "Tillægsord": `Det er en ${word} opgave.`,
+        "Stedord": `${capitalized} bliver brugt i sætningen.`,
+        "Kendeord": `${capitalized} opgave skal afleveres.`,
+        "Biord": `Her fortæller ${word} mere om handlingen.`,
+        "Forholdsord": `Bogen ligger ${word} bordet.`,
+        "Bindeord": `Jeg øver mig, ${word} jeg vil blive bedre.`,
+        "Talord": `Der er ${word} elever i gruppen.`,
+        "Udråbsord": `${capitalized}! Det var overraskende.`
+      };
+
+      return templates[item.category] || `Her bruges ordet ${word} i en sætning.`;
+    }
+
+    function updateModeUI(){
+      modeBadge.textContent = currentMode === "sudden" ? "🔥 Sudden Death" : "Normal mode";
+      modeBadge.classList.toggle("sudden", currentMode === "sudden");
+      normalModeBtn.style.display = currentMode === "sudden" ? "inline-block" : "none";
+      if(suddenDeathUnlocked){
+        suddenDeathBtn.textContent = "🔥 Sudden Death";
+        suddenDeathBtn.classList.remove("locked-mode");
+        suddenDeathBtn.title = "Start Sudden Death: klar 50 rigtige i træk — én fejl sender dig tilbage til start";
+      } else {
+        suddenDeathBtn.textContent = "🔒 Sudden Death";
+        suddenDeathBtn.classList.add("locked-mode");
+        suddenDeathBtn.title = "Gennemfør spillet én gang for at låse op";
+      }
+    }
+
+    function createCategories(){
+      categoriesEl.innerHTML = "";
+      categories.forEach(cat => {
+        const zone = document.createElement("div");
+        zone.className = "dropzone";
+        zone.dataset.category = cat.name;
+        zone.innerHTML = `<h3>${displayCategory(cat.name)}</h3><p>${cat.hint}</p>`;
+        zone.addEventListener("dragover", e => {e.preventDefault(); if(!currentWordSolved) zone.classList.add("hover")});
+        zone.addEventListener("dragleave", () => zone.classList.remove("hover"));
+        zone.addEventListener("drop", e => {
+          e.preventDefault();
+          zone.classList.remove("hover");
+          if(!currentWordSolved) handleDrop(zone.dataset.category, zone);
+        });
+        categoriesEl.appendChild(zone);
+      });
+    }
+
+    function createHelper(){
+      helperGrid.innerHTML = "";
+      categories.forEach(cat => {
+        const card = document.createElement("div");
+        card.className = "helper-card";
+        if(cat.name === "Biord") card.id = "biordHelpCard";
+        card.innerHTML = `<strong>${displayCategory(cat.name)}</strong>${cat.help}`;
+        helperGrid.appendChild(card);
+      });
+      const biordHelpCard = document.getElementById("biordHelpCard");
+      biordHelpCard.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        showSecretMenu(e.clientX, e.clientY);
+      });
+    }
+
+    function renderWord(){
+      clearTimeout(autoNextTimer);
+      currentWordSolved = false;
+      pendingAfterWrong = null;
+      playAgainBtn.style.display = "none";
+      continueBtn.style.display = "none";
+      updateModeUI();
+      wordHolder.innerHTML = "";
+
+      const item = gameWords[currentIndex];
+      const wordEl = document.createElement("div");
+      wordEl.className = "draggable-word";
+      wordEl.textContent = item.word;
+      wordEl.draggable = true;
+      wordEl.id = "currentWordCard";
+      wordEl.addEventListener("dragstart", () => wordEl.classList.add("dragging"));
+      wordEl.addEventListener("dragend", () => wordEl.classList.remove("dragging"));
+      wordHolder.appendChild(wordEl);
+
+      if(needsContextSentence(item)){
+        const sentence = makeSentence(item);
+        contextSentenceEl.classList.remove("empty");
+        contextSentenceEl.innerHTML = `<span class="context-label">Sætning</span>${highlightWordInSentence(sentence, item.word)}`;
+      } else {
+        contextSentenceEl.classList.add("empty");
+        contextSentenceEl.innerHTML = "";
+      }
+
+      feedbackEl.className = "feedback";
+      feedbackEl.textContent = currentMode === "sudden"
+        ? "Sudden Death: Få 50 rigtige i træk. Ét forkert svar sender dig tilbage til start."
+        : "Klar? Træk ordet til den ordklasse, du tror er rigtig.";
+
+      document.querySelectorAll(".dropzone").forEach(zone => {
+        zone.classList.remove("correct","wrong","hover");
+        const placed = zone.querySelector(".placed-word");
+        if(placed) placed.remove();
+      });
+
+      updateProgress();
+    }
+
+    function updateProgress(){
+      roundLabel.textContent = currentMode === "sudden"
+        ? `Sudden Death · Ord ${currentIndex + 1} af ${gameWords.length}`
+        : `Ord ${currentIndex + 1} af ${gameWords.length}`;
+      const percent = Math.round((currentIndex / gameWords.length) * 100);
+      percentLabel.textContent = `${percent}%`;
+      progressFill.style.width = `${percent}%`;
+      scoreEl.textContent = score;
+      streakEl.textContent = streak;
+    }
+
+    function makeCategoryExplanationHTML(category){
+      const info = categoryExplainers[category];
+      if(!info) return "";
+      return `<div class="explain-box">
+        <strong>Hvorfor er det ${displayCategory(category)}?</strong><br>
+        ${info.rule}
+        <ul>${info.tests.map(test => `<li>${test}</li>`).join("")}</ul>
+      </div>`;
+    }
+
+    function makeWrongFeedbackHTML(item, chosenCategory){
+      const sentenceBox = needsContextSentence(item)
+        ? `<div class="explain-box"><strong>Sætningen viser det:</strong> ${highlightWordInSentence(makeSentence(item), item.word)}</div>`
+        : "";
+      return `<strong>Ikke helt.</strong>
+        <div>Du valgte <em>${displayCategory(chosenCategory)}</em>, men '${escapeHTML(item.word)}' er <strong>${displayCategory(item.category)}</strong>.</div>
+        ${sentenceBox}
+        <div class="explain-box"><strong>Forklaring på ordet:</strong> ${escapeHTML(item.explanation)}</div>
+        ${makeCategoryExplanationHTML(item.category)}`;
+    }
+
+    
+    function saveAnswer(item, chosenCategory, wasCorrect) {
+      answerHistory.push({
+        word: item.word,
+        correctCategory: item.category,
+        chosenCategory,
+        wasCorrect,
+        explanation: item.explanation,
+        sentence: needsContextSentence(item) ? makeSentence(item) : "",
+        mode: currentMode,
+        number: currentIndex + 1
+      });
+
+      lastAnswerBtn.style.display = "inline-block";
+    }
+
+    function showLastAnswer() {
+      if (answerHistory.length === 0) return;
+
+      const last = answerHistory[answerHistory.length - 1];
+      const status = last.wasCorrect ? "Rigtigt" : "Forkert";
+      const statusClass = last.wasCorrect ? "feedback good" : "feedback bad";
+      const sentenceHTML = last.sentence
+        ? `<div class="explain-box"><strong>Sætning:</strong> ${highlightWordInSentence(last.sentence, last.word)}</div>`
+        : "";
+
+      feedbackEl.className = statusClass;
+      feedbackEl.innerHTML = `
+        <strong>Sidste svar: ${status}</strong>
+        <div><strong>Ord:</strong> ${escapeHTML(last.word)}</div>
+        <div><strong>Dit svar:</strong> ${displayCategory(last.chosenCategory)}</div>
+        <div><strong>Rigtigt svar:</strong> ${displayCategory(last.correctCategory)}</div>
+        ${sentenceHTML}
+        <div class="explain-box"><strong>Forklaring:</strong> ${escapeHTML(last.explanation)}</div>
+      `;
+    }
+
+function handleDrop(chosenCategory, zoneEl){
+      const item = gameWords[currentIndex];
+      const wordEl = document.getElementById("currentWordCard");
+      if(!wordEl) return;
+
+      if(chosenCategory === item.category){
+        saveAnswer(item, chosenCategory, true);
+        currentWordSolved = true;
+        score++; streak++;
+        scoreEl.textContent = score;
+        streakEl.textContent = streak;
+        zoneEl.classList.add("correct");
+        feedbackEl.className = "feedback good";
+        feedbackEl.innerHTML = "<strong>Rigtigt!</strong>";
+        wordEl.classList.add("locked");
+        wordEl.style.opacity = "0";
+        wordEl.style.transform = "scale(.8)";
+        setTimeout(() => {
+          wordHolder.innerHTML = "";
+          const placed = document.createElement("div");
+          placed.className = "placed-word";
+          placed.textContent = item.word;
+          zoneEl.appendChild(placed);
+          createBurst(zoneEl);
+          createCheck(zoneEl);
+        }, 120);
+        autoNextTimer = setTimeout(goToNextWord, 1250);
+      } else {
+        saveAnswer(item, chosenCategory, false);
+        streak = 0;
+        streakEl.textContent = streak;
+        zoneEl.classList.add("wrong");
+        wordEl.classList.remove("dragging");
+        currentWordSolved = true;
+        feedbackEl.className = "feedback bad";
+        if(currentMode === "sudden"){
+          pendingAfterWrong = "reset-sudden";
+          feedbackEl.innerHTML = `<strong>Sudden Death!</strong>
+            <div>Du valgte <em>${displayCategory(chosenCategory)}</em>, men '${escapeHTML(item.word)}' er <strong>${displayCategory(item.category)}</strong>. Tryk Fortsæt for at starte forfra.</div>
+            ${needsContextSentence(item) ? `<div class="explain-box"><strong>Sætningen viser det:</strong> ${highlightWordInSentence(makeSentence(item), item.word)}</div>` : ""}
+            <div class="explain-box"><strong>Forklaring på ordet:</strong> ${escapeHTML(item.explanation)}</div>
+            ${makeCategoryExplanationHTML(item.category)}`;
+        } else {
+          pendingAfterWrong = "next-word";
+          feedbackEl.innerHTML = makeWrongFeedbackHTML(item, chosenCategory);
+        }
+        continueBtn.style.display = "inline-block";
+        setTimeout(() => zoneEl.classList.remove("wrong"), 450);
+      }
+    }
+
+    function continueAfterWrong(){
+      if(pendingAfterWrong === "reset-sudden") startGame("sudden");
+      if(pendingAfterWrong === "next-word") goToNextWord();
+    }
+
+    function goToNextWord(){
+      if(currentIndex < gameWords.length - 1){
+        currentIndex++;
+        renderWord();
+      } else {
+        showFinalScreen();
+      }
+    }
+
+    function createBurst(zoneEl){
+      const colors = ["#22c55e","#86efac","#facc15","#60a5fa","#34d399"];
+      const rect = zoneEl.getBoundingClientRect();
+      const appRect = document.querySelector(".app").getBoundingClientRect();
+      for(let i=0;i<16;i++){
+        const particle = document.createElement("span");
+        particle.className = "particle";
+        particle.style.background = colors[i % colors.length];
+        particle.style.left = (rect.left - appRect.left + rect.width / 2) + "px";
+        particle.style.top = (rect.top - appRect.top + rect.height / 2) + "px";
+        const angle = Math.PI * 2 * i / 16;
+        const distance = 28 + Math.random() * 36;
+        particle.style.setProperty("--dx", Math.cos(angle) * distance + "px");
+        particle.style.setProperty("--dy", Math.sin(angle) * distance + "px");
+        document.querySelector(".app").appendChild(particle);
+        particle.addEventListener("animationend", () => particle.remove());
+      }
+    }
+
+    function createCheck(zoneEl){
+      const check = document.createElement("div");
+      check.className = "floating-check";
+      check.textContent = "✓";
+      const rect = zoneEl.getBoundingClientRect();
+      const appRect = document.querySelector(".app").getBoundingClientRect();
+      check.style.left = (rect.left - appRect.left + rect.width / 2 - 10) + "px";
+      check.style.top = (rect.top - appRect.top + 20) + "px";
+      document.querySelector(".app").appendChild(check);
+      check.addEventListener("animationend", () => check.remove());
+    }
+
+    function showFinalScreen(){
+      wordHolder.innerHTML = `<div class="draggable-word locked" style="cursor:default;">Færdig!</div>`;
+      contextSentenceEl.classList.add("empty");
+      contextSentenceEl.innerHTML = "";
+      document.querySelectorAll(".dropzone").forEach(zone => {
+        zone.classList.remove("correct","wrong","hover");
+        const placed = zone.querySelector(".placed-word");
+        if(placed) placed.remove();
+      });
+      const percent = Math.round((score / gameWords.length) * 100);
+      if(!suddenDeathUnlocked && currentMode === "normal"){
+        suddenDeathUnlocked = true;
+        localStorage.setItem("ordklasseSuddenDeathUnlocked","true");
+        unlockBox.classList.add("show");
+      }
+      let message = currentMode === "sudden"
+        ? "Vildt! Du fik 50 rigtige i træk og gennemførte Sudden Death uden fejl."
+        : "Godt klaret! Sudden Death er nu låst op.";
+      feedbackEl.className = "feedback good";
+      feedbackEl.innerHTML = `<strong>Resultat: ${score} ud af ${gameWords.length} rigtige (${percent}%)</strong> ${message}`;
+      roundLabel.textContent = "Spillet er færdigt";
+      percentLabel.textContent = "100%";
+      progressFill.style.width = "100%";
+      playAgainBtn.style.display = "inline-block";
+      updateModeUI();
+    }
+
+    function startGame(mode = currentMode){
+      clearTimeout(autoNextTimer);
+      currentMode = mode;
+      unlockBox.classList.remove("show");
+      const roundLength = currentMode === "sudden" ? 50 : 20;
+      gameWords = getEvenRoundWords(roundLength);
+      currentIndex = 0; score = 0; streak = 0; answerHistory = []; lastAnswerBtn.style.display = "none";
+      createCategories();
+      createHelper();
+      updateModeUI();
+      renderWord();
+    }
+
+    function hideSecretMenu(){
+      secretMenu.classList.remove("show");
+      secretMenu.setAttribute("aria-hidden","true");
+    }
+    function showSecretMenu(x,y){
+      secretMenu.classList.add("show");
+      secretMenu.setAttribute("aria-hidden","false");
+      const rect = secretMenu.getBoundingClientRect();
+      secretMenu.style.left = Math.min(x, window.innerWidth - rect.width - 12) + "px";
+      secretMenu.style.top = Math.min(y, window.innerHeight - rect.height - 12) + "px";
+    }
+    function unlockSuddenDeathSecret(){
+      suddenDeathUnlocked = true;
+      localStorage.setItem("ordklasseSuddenDeathUnlocked","true");
+      updateModeUI();
+      hideSecretMenu();
+      unlockBox.textContent = "🔓 Sudden Death er låst op via lærer-menuen. Klar til test!";
+      unlockBox.classList.add("show");
+      feedbackEl.className = "feedback good";
+      feedbackEl.innerHTML = "<strong>Test-unlock aktiv.</strong> Sudden Death er nu låst op på denne browser.";
+    }
+
+    continueBtn.addEventListener("click", continueAfterWrong);
+    lastAnswerBtn.addEventListener("click", showLastAnswer);
+    restartBtn.addEventListener("click", () => startGame(currentMode));
+    playAgainBtn.addEventListener("click", () => startGame(currentMode));
+    suddenDeathBtn.addEventListener("click", () => {
+      if(!suddenDeathUnlocked){
+        feedbackEl.className = "feedback bad";
+        feedbackEl.innerHTML = "<strong>Låst.</strong> Gennemfør normal mode én gang for at låse Sudden Death op.";
+        return;
+      }
+      startGame("sudden");
+    });
+    normalModeBtn.addEventListener("click", () => startGame("normal"));
+    languageToggleBtn.addEventListener("click", () => {
+      categoryLanguage = categoryLanguage === "da" ? "latin" : "da";
+      languageToggleBtn.textContent = categoryLanguage === "da" ? "Vis latinske betegnelser" : "Vis danske betegnelser";
+      createCategories();
+      createHelper();
+    });
+    secretUnlockBtn.addEventListener("click", unlockSuddenDeathSecret);
+    document.addEventListener("click", e => { if(!secretMenu.contains(e.target)) hideSecretMenu(); });
+    document.addEventListener("keydown", e => { if(e.key === "Escape") hideSecretMenu(); });
+    window.addEventListener("resize", hideSecretMenu);
+    window.addEventListener("scroll", hideSecretMenu, true);
+
+    startGame();
+  </script>
+</body>
+</html>
